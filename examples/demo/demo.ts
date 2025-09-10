@@ -59,11 +59,23 @@ let startTime: number;
 
 let streamReaderAbortController: AbortController | undefined;
 
+// call this on page load if no token present
+async function fetchTokenFromServer(room = 'demo-room') {
+  const res = await fetch(`http://127.0.0.1:5002/getToken`) // ?room=${encodeURIComponent(room)}&background=true)
+  if (!res.ok) throw new Error(await res.text());
+  const data = await res.json(); // Parse JSON response
+  return data.token; // Extract token from JSON
+}
+
 const searchParams = new URLSearchParams(window.location.search);
 const storedUrl = searchParams.get('url') ?? 'ws://localhost:7880';
-const storedToken = searchParams.get('token') ?? '';
-(<HTMLInputElement>$('url')).value = storedUrl;
-(<HTMLInputElement>$('token')).value = storedToken;
+let storedToken: string = '';
+// const storedToken = searchParams.get('token') ?? '';
+(async () => {
+  storedToken = await fetchTokenFromServer('demo-room');
+  (<HTMLInputElement>$('url')).value = storedUrl;
+  (<HTMLInputElement>$('token')).value = storedToken;
+})();
 let storedKey = searchParams.get('key');
 if (!storedKey) {
   (<HTMLSelectElement>$('crypto-key')).value = 'password';
@@ -168,6 +180,7 @@ const appActions = {
     await room.prepareConnection(url, token);
     const prewarmTime = Date.now() - startTime;
     appendLog(`prewarmed connection in ${prewarmTime}ms`);
+    appendLog(`url is  ${url}ms`);
     room.localParticipant.on(ParticipantEvent.LocalTrackCpuConstrained, (track, publication) => {
       console.log('track is cpu constrained, lowering capture resolution', track, publication);
       // track.restartTrack({
